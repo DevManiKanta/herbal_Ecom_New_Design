@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-
 import api from "@/lib/api";
+import { toast } from "sonner";
 
 export default function WishlistPage() {
   const router = useRouter();
@@ -105,7 +105,7 @@ export default function WishlistPage() {
         setWishlist((prev) => prev.filter((item) => item.id !== productId));
       }
     } catch (err) {
-      alert("Failed to remove item");
+      toast.error("Failed to remove item");
     }
   }
 }

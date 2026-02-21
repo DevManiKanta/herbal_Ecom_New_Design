@@ -1,4 +1,4 @@
-// File: D:\Heights Project\HERBAL\Asif Laravel\Herbals-laravel-ecom\app\layout.jsx
+// File: C:\Users\innom\OneDrive\Desktop\HERBAL\Herbal_Ecom_Next\app\layout.jsx
 import * as entry from '../../../app/layout.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

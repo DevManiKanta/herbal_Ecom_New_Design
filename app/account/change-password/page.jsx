@@ -88,7 +88,8 @@
 "use client";
 
 import { useState } from "react";
-import api from "@/lib/api"; // your existing axios instance
+import api from "@/lib/api";
+import { toast } from "sonner";
 
 export default function ChangePasswordPage() {
   const [form, setForm] = useState({
@@ -103,7 +104,7 @@ export default function ChangePasswordPage() {
     e.preventDefault();
 
     if (form.newPassword !== form.confirm) {
-      alert("Passwords do not match");
+      toast.error("Passwords do not match");
       return;
     }
 
@@ -116,7 +117,7 @@ export default function ChangePasswordPage() {
         confirm_new_password: form.confirm,
       });
 
-      alert(res.data.message || "Password updated successfully");
+      toast.success(res.data.message || "Password updated successfully");
 
       // reset form
       setForm({
@@ -125,7 +126,7 @@ export default function ChangePasswordPage() {
         confirm: "",
       });
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to update password");
+      toast.error(err.response?.data?.message || "Failed to update password");
     } finally {
       setLoading(false);
     }

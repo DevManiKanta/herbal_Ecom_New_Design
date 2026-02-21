@@ -280,7 +280,10 @@ export default function Cart({ isOpen, onClose }) {
       {/* CHECKOUT FLOW */}
       <CheckoutFlow
         isOpen={showCheckout}
-        onClose={() => setShowCheckout(false)}
+        onClose={() => {
+          setShowCheckout(false);
+          onClose(); // Also close the cart
+        }}
       />
     </>
   );

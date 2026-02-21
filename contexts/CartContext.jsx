@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import api from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 
 const CartContext = createContext(undefined);
 let syncTimer = null;
@@ -72,7 +73,7 @@ export function CartProvider({ children }) {
 
   const addToCart = (item) => {
     if (item.stock === 0) {
-      alert("❌ This product is out of stock");
+      toast.error("This product is out of stock");
       return;
     }
 
@@ -85,7 +86,7 @@ export function CartProvider({ children }) {
 
       if (existing) {
         if (existing.quantity >= existing.stock) {
-          alert(`⚠️ Only ${existing.stock} item(s) available`);
+          toast.warning(`Only ${existing.stock} item(s) available`);
           return prev;
         }
 
@@ -108,7 +109,7 @@ export function CartProvider({ children }) {
       const updated = prev.map((item) => {
         if (item.id === id && item.variationId === variationId) {
           if (qty > item.stock) {
-            alert(`⚠️ Only ${item.stock} item(s) available`);
+            toast.warning(`Only ${item.stock} item(s) available`);
             return item;
           }
           return { ...item, quantity: Math.max(1, qty) };

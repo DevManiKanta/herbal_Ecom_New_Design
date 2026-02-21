@@ -51,10 +51,10 @@ import { Suspense } from "react";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-// import LoginModal from "@/components/auth/LoginModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { WishlistProvider } from "@/contexts/WishlistContext";
 import LoginModal from "@/components/LoginModal";
+import { Toaster } from "sonner";
 
 export default function LayoutClient({ children }) {
   const router = useRouter();
@@ -91,6 +91,9 @@ export default function LayoutClient({ children }) {
 
       {/* ✅ SINGLE GLOBAL LOGIN MODAL */}
       <LoginModal isOpen={loginOpen} onClose={closeLogin} />
+
+      {/* ✅ TOAST NOTIFICATIONS */}
+      <Toaster position="top-right" richColors closeButton />
     </WishlistProvider>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Check, CreditCard, MapPin, Package, ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, X, MapPin, CreditCard, Package } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import api from "@/lib/api";
+import { toast } from "sonner";
 
 const CheckoutFlow = ({ isOpen, onClose }) => {
   const { cart, getTotalPrice, clearCart } = useCart();
@@ -13,17 +14,16 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [loadingAddresses, setLoadingAddresses] = useState(false);
 
-  const [couponCode, setCouponCode] = useState("");
-  const [couponLoading, setCouponLoading] = useState(false);
-  const [discount, setDiscount] = useState(0);
-  const [finalAmount, setFinalAmount] = useState(getTotalPrice());
-  const [couponError, setCouponError] = useState("");
+  const [paymentGateways, setPaymentGateways] = useState({});
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
+  const [razorpayKey, setRazorpayKey] = useState("");
+
+  const [finalAmount, setFinalAmount] = useState(0);
+  const [processingPayment, setProcessingPayment] = useState(false);
 
   const [showAddressForm, setShowAddressForm] = useState(false);
-
   const [addressForm, setAddressForm] = useState({
     name: "",
     phone: "",
@@ -34,33 +34,12 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
     pincode: "",
   });
 
-  /* ================= FETCH ADDRESSES ================= */
-
-  useEffect(() => {
-    if (isOpen && user) {
-      fetchAddresses();
-    }
-  }, [isOpen, user]);
-
-  const fetchAddresses = async () => {
-    try {
-      setLoadingAddresses(true);
-      const res = await api.get("/user-dashboard/cart/get-address");
-      const list = res.data.data || [];
-      setAddresses(list);
-
-      if (list.length > 0) {
-        setSelectedAddress(list[0].id); // auto select
-      }
-    } catch (err) {
-      console.error("Address fetch failed", err);
-    } finally {
-      setLoadingAddresses(false);
-    }
-  };
-
-  const loadRazorpayScript = () => {
+  /* ================= LOAD RAZORPAY SCRIPT ================= */
+  const loadRazorpay = () => {
     return new Promise((resolve) => {
+      if (typeof window === "undefined") return resolve(false);
+      if (window.Razorpay) return resolve(true);
+
       const script = document.createElement("script");
       script.src = "https://checkout.razorpay.com/v1/checkout.js";
       script.onload = () => resolve(true);
@@ -69,209 +48,49 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
     });
   };
 
-  const handleApplyCoupon = async () => {
-    if (!couponCode) return;
-
-    try {
-      setCouponLoading(true);
-      setCouponError("");
-
-      const res = await api.post("/user-dashboard/cart/apply-coupon", {
-        code: couponCode,
-        amount: getTotalPrice(),
-      });
-
-      if (res.data.success) {
-        setDiscount(res.data.discount);
-        setFinalAmount(res.data.finalAmount);
-      }
-    } catch (err) {
-      setDiscount(0);
-      setFinalAmount(getTotalPrice());
-      setCouponError(err.response?.data?.message || "Invalid coupon");
-    } finally {
-      setCouponLoading(false);
-    }
-  };
-
-  const handleRemoveCoupon = () => {
-    setCouponCode("");
-    setDiscount(0);
-    setFinalAmount(getTotalPrice());
-    setCouponError("");
-  };
-
-  const handleRazorpayPayment = async () => {
-    console.log("final amount", finalAmount);
-    const resScript = await loadRazorpayScript();
-    if (!resScript) {
-      alert("Razorpay SDK failed");
-      return;
-    }
-
-    // 1️⃣ Create order
-    const orderRes = await api.post("/user-dashboard/cart/create-order", {
-      // amount: getTotalPrice(),
-      amount: finalAmount,
-    });
-
-    const { order } = orderRes.data;
-
-    console.log("ir", orderRes);
-
-    const options = {
-      key: "rzp_test_RywTw9KUnaPKxd",
-      amount: order.amount, // ✅ FROM BACKEND
-      currency: "INR",
-      name: "Sridevi Herbal & Co",
-      description: "Order Payment",
-      order_id: order.id, // ✅ MUST EXIST
-
-      handler: async function (response) {
-        console.log("Razorpay Response:", response);
-
-        try {
-          // 1️⃣ VERIFY PAYMENT
-          const verifyRes = await api.post(
-            "/user-dashboard/cart/verify-payment",
-            {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            },
-          );
-
-          if (!verifyRes.data.success) {
-            alert("Payment verification failed");
-            return;
-          }
-
-          // 2️⃣ BUILD ORDER PAYLOAD
-          const orderPayload = {
-            user_id: user?.id,
-            address_id: selectedAddress,
-
-            payment: {
-              method: "razorpay",
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              amount: finalAmount,
-            },
-
-            price_details: {
-              subtotal: getTotalPrice(),
-              discount: discount,
-              coupon_code: couponCode || null,
-              total_amount: finalAmount,
-            },
-
-            items: cart.map((item) => ({
-              product_id: item.id,
-              variation_id: item.variationId,
-              quantity: item.quantity,
-              price: item.price,
-              total: item.price * item.quantity,
-            })),
-          };
-
-          // 🔍 DEBUG (as you requested)
-          console.log("🧾 ORDER DATA TO SAVE:", orderPayload);
-
-          // 3️⃣ SAVE ORDER IN DATABASE
-          const saveRes = await api.post(
-            "/user-dashboard/orders",
-            orderPayload,
-          );
-
-          if (!saveRes.data.success) {
-            alert("Order save failed");
-            return;
-          }
-
-          console.log("✅ ORDER SAVED:", saveRes.data);
-
-          // 4️⃣ CLEANUP
-          alert("Payment successful 🎉");
-          clearCart();
-          onClose();
-        } catch (err) {
-          console.error("❌ ORDER ERROR:", err.response?.data || err);
-          alert("Order processing failed");
-        }
-      },
-
-      prefill: {
-        name: user?.name,
-        contact: user?.phone,
-      },
-
-      theme: {
-        color: "#7f1d1d",
-      },
-    };
-
-    const rzp = new window.Razorpay(options);
-    rzp.open();
-  };
-
-  <button
-    onClick={() => {
-      if (!selectedPaymentMethod) {
-        alert("Select payment method");
-        return;
-      }
-
-      if (selectedPaymentMethod === "cod") {
-        handleCODOrder();
-      } else {
-        handleRazorpayPayment();
-      }
-    }}
-    className="bg-green-600 text-white px-6 py-2 rounded"
-  >
-    Place Order
-  </button>;
-
-  /* ================= AUTO OPEN ADDRESS FORM ================= */
-
-  useEffect(() => {
-    if (isOpen && addresses.length === 0 && !loadingAddresses) {
-      setShowAddressForm(true);
-    }
-  }, [isOpen, addresses, loadingAddresses]);
-
+  /* ================= FETCH DATA ================= */
   useEffect(() => {
     if (!isOpen) return;
 
-    const fetchOnOpen = async () => {
+    const initializeCheckout = async () => {
       try {
         setLoadingAddresses(true);
+        setFinalAmount(getTotalPrice());
+        setCurrentStep(1);
+        setSelectedPaymentMethod("");
 
-        const res = await api.get("user-dashboard/cart/get-address");
-        const list = res.data.data || [];
-
-        setAddresses(list);
-
-        if (list.length > 0) {
-          setSelectedAddress(list[0].id); // auto select
-          setShowAddressForm(false);
-        } else {
-          setShowAddressForm(true); // force add
+        // Fetch addresses
+        const addrRes = await api.get("/user-dashboard/cart/get-address");
+        const addressList = addrRes.data?.data || [];
+        setAddresses(addressList);
+        
+        if (addressList.length > 0) {
+          setSelectedAddress(addressList[0].id);
         }
 
-        setCurrentStep(1);
+        // Fetch payment gateways
+        const pgRes = await api.get("/user-dashboard/list-payment-gateways");
+        if (pgRes.data?.success) {
+          const gatewayData = pgRes.data.data || {};
+          setPaymentGateways(gatewayData);
+          
+          // Store Razorpay key for later use
+          if (gatewayData.razorpay_key) {
+            setRazorpayKey(gatewayData.razorpay_key);
+          }
+        }
       } catch (err) {
-        console.error("Fetch address on checkout open failed", err);
+        console.error("Checkout init error:", err);
+        toast.error("Failed to load checkout data");
       } finally {
         setLoadingAddresses(false);
       }
     };
 
-    fetchOnOpen();
+    initializeCheckout();
   }, [isOpen]);
 
   /* ================= PINCODE LOOKUP ================= */
-
   const handlePincodeChange = async (pin) => {
     setAddressForm((prev) => ({ ...prev, pincode: pin }));
 
@@ -291,208 +110,560 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
         }));
       }
     } catch (err) {
-      console.error("Pincode error");
+      console.error("Pincode lookup error:", err);
     }
   };
 
   /* ================= SAVE ADDRESS ================= */
-
   const handleSaveAddress = async () => {
     const { name, phone, address, pincode } = addressForm;
+    
     if (!name || !phone || !address || !pincode) {
-      alert("Please fill all required fields");
+      toast.error("Please fill all required fields");
+      return;
+    }
+
+    if (phone.length !== 10) {
+      toast.error("Please enter a valid 10-digit phone number");
       return;
     }
 
     try {
-      const res = await api.post(
-        "user-dashboard/cart/add-address",
-        addressForm,
-      );
+      const res = await api.post("/user-dashboard/cart/add-address", addressForm);
       const newAddress = res.data.data;
 
       setAddresses((prev) => [newAddress, ...prev]);
       setSelectedAddress(newAddress.id);
       setShowAddressForm(false);
+      
+      toast.success("Address added successfully");
+      
+      // Reset form
+      setAddressForm({
+        name: "",
+        phone: "",
+        address: "",
+        city: "",
+        state: "",
+        country: "",
+        pincode: "",
+      });
     } catch (err) {
-      alert("Failed to save address");
+      console.error("Save address error:", err);
+      toast.error(err.response?.data?.message || "Failed to save address");
     }
   };
 
-  /* ================= PLACE ORDER ================= */
+  /* ================= BUILD ORDER PAYLOAD ================= */
+  const buildOrderPayload = (paymentData) => ({
+    user_id: user?.id,
+    address_id: selectedAddress,
+    payment: paymentData,
+    price_details: {
+      subtotal: getTotalPrice(),
+      discount: 0,
+      coupon_code: null, // ✅ Added required field
+      total_amount: finalAmount,
+    },
+    items: cart.map((item) => ({
+      product_id: item.id,
+      variation_id: item.variationId || null,
+      quantity: item.quantity,
+      price: item.price,
+      total: item.price * item.quantity,
+    })),
+  });
 
-  const handlePlaceOrder = () => {
-    alert("Order placed successfully!");
-    clearCart();
-    setCurrentStep(1);
-    onClose();
+  /* ================= HANDLE RAZORPAY ================= */
+  const handleRazorpayPayment = async () => {
+    setProcessingPayment(true);
+
+    try {
+      // ✅ Validate Razorpay Key
+      if (!razorpayKey) {
+        toast.error("Razorpay configuration missing. Please contact support.");
+        setProcessingPayment(false);
+        return;
+      }
+
+      // ✅ Recalculate final amount
+      const currentTotal = getTotalPrice();
+      setFinalAmount(currentTotal);
+
+      // 1️⃣ Load Razorpay SDK
+      const scriptLoaded = await loadRazorpay();
+      if (!scriptLoaded) {
+        toast.error("Razorpay SDK failed to load. Please try again.");
+        setProcessingPayment(false);
+        return;
+      }
+
+      // 2️⃣ Create Razorpay Order
+      const { data } = await api.post("/user-dashboard/cart/create-order", {
+        amount: currentTotal,
+      });
+
+      if (!data?.success || !data?.order) {
+        toast.error("Failed to create order. Please try again.");
+        setProcessingPayment(false);
+        return;
+      }
+
+      const order = data.order;
+
+      console.log("📦 Razorpay Order Created:", {
+        order_id: order.id,
+        amount: order.amount,
+        currency: "INR"
+      });
+
+      // 3️⃣ Configure Razorpay Options
+      const options = {
+        key: razorpayKey, // ✅ Use key from API
+        amount: order.amount,
+        currency: "INR",
+        name: "Sridevi Herbal & Co",
+        description: "Order Payment",
+        order_id: order.id,
+
+        handler: async function (response) {
+          console.log("✅ Razorpay Success:", response);
+
+          try {
+            // 4️⃣ Verify Payment
+            const verifyRes = await api.post("/user-dashboard/cart/verify-payment", {
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+
+            if (!verifyRes.data?.success) {
+              toast.error("Payment verification failed. Please contact support.");
+              setProcessingPayment(false);
+              return;
+            }
+
+            console.log("✅ Payment verified");
+
+            // 5️⃣ Save Order
+            const saveRes = await api.post(
+              "/user-dashboard/orders",
+              buildOrderPayload({
+                method: "razorpay",
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                amount: currentTotal,
+              })
+            );
+
+            if (!saveRes.data?.success) {
+              toast.error("Order saving failed. Please contact support.");
+              setProcessingPayment(false);
+              return;
+            }
+
+            console.log("🧾 Order saved:", saveRes.data);
+
+            // 6️⃣ Success
+            clearCart();
+            toast.success("Payment Successful! 🎉");
+            onClose();
+            setProcessingPayment(false);
+          } catch (err) {
+            console.error("❌ Payment processing error:", err);
+            toast.error(err.response?.data?.message || "Payment processing failed. Please contact support.");
+            setProcessingPayment(false);
+          }
+        },
+
+        prefill: {
+          name: user?.name || "",
+          email: user?.email || "",
+          contact: user?.phone || "",
+        },
+
+        theme: {
+          color: "#7f1d1d",
+        },
+
+        modal: {
+          ondismiss: function () {
+            console.log("⚠ Razorpay popup closed by user");
+            setProcessingPayment(false);
+          },
+        },
+      };
+
+      // 6️⃣ Open Razorpay
+      const rzp = new window.Razorpay(options);
+
+      rzp.on("payment.failed", function (response) {
+        console.error("❌ Payment Failed:", response.error);
+        toast.error(response.error.description || "Payment failed. Please try again.");
+        setProcessingPayment(false);
+      });
+
+      rzp.open();
+    } catch (err) {
+      console.error("❌ Razorpay Error:", err);
+      toast.error(err.response?.data?.message || "Something went wrong. Please try again.");
+      setProcessingPayment(false);
+    }
+  };
+
+  /* ================= HANDLE PHONEPE PAYMENT ================= */
+  const handlePhonePePayment = async () => {
+    setProcessingPayment(true);
+
+    try {
+      // ✅ Recalculate final amount
+      const currentTotal = getTotalPrice();
+      setFinalAmount(currentTotal);
+
+      // 1️⃣ Create PhonePe Order
+      const { data } = await api.post("/user-dashboard/create-phone-order", 
+        buildOrderPayload({
+          method: "phonepe",
+          amount: currentTotal,
+        })
+      );
+
+      if (!data?.success) {
+        toast.error("Failed to create PhonePe order. Please try again.");
+        setProcessingPayment(false);
+        return;
+      }
+
+      console.log("📱 PhonePe Order Created:", data);
+
+      // 2️⃣ Success - Show confirmation
+      clearCart();
+      toast.success("Order Confirmed! 🎉");
+      onClose();
+      setProcessingPayment(false);
+      
+    } catch (err) {
+      console.error("❌ PhonePe Error:", err);
+      toast.error(err.response?.data?.message || "Something went wrong. Please try again.");
+      setProcessingPayment(false);
+    }
+  };
+
+  /* ================= HANDLE PLACE ORDER ================= */
+  const handlePlaceOrder = async () => {
+    // Validation
+    if (!selectedPaymentMethod) {
+      toast.error("Please select a payment method");
+      return;
+    }
+
+    if (!selectedAddress) {
+      toast.error("Please select a delivery address");
+      return;
+    }
+
+    if (cart.length === 0) {
+      toast.error("Your cart is empty");
+      return;
+    }
+
+    setProcessingPayment(true);
+
+    try {
+      // Handle different payment methods
+      if (selectedPaymentMethod === "razorpay") {
+        await handleRazorpayPayment();
+      } else if (selectedPaymentMethod === "cashfree") {
+        // TODO: Implement Cashfree payment
+        toast.info("Cashfree payment integration coming soon!");
+        setProcessingPayment(false);
+      } else if (selectedPaymentMethod === "phonepe") {
+        await handlePhonePePayment();
+      } else if (selectedPaymentMethod === "payu") {
+        // TODO: Implement PayU payment
+        toast.info("PayU payment integration coming soon!");
+        setProcessingPayment(false);
+      } else if (selectedPaymentMethod === "cod") {
+        // Cash on Delivery
+        const saveRes = await api.post(
+          "/user-dashboard/orders",
+          buildOrderPayload({
+            method: "cod",
+            amount: finalAmount,
+          })
+        );
+
+        if (!saveRes.data?.success) {
+          toast.error("Order placement failed. Please try again.");
+          setProcessingPayment(false);
+          return;
+        }
+
+        toast.success("Order placed successfully! 🎉");
+        clearCart();
+        onClose();
+        setProcessingPayment(false);
+      } else {
+        // Generic payment method
+        const saveRes = await api.post(
+          "/user-dashboard/orders",
+          buildOrderPayload({
+            method: selectedPaymentMethod,
+            amount: finalAmount,
+          })
+        );
+
+        if (!saveRes.data?.success) {
+          toast.error("Order placement failed. Please try again.");
+          setProcessingPayment(false);
+          return;
+        }
+
+        toast.success("Order placed successfully! 🎉");
+        clearCart();
+        onClose();
+        setProcessingPayment(false);
+      }
+    } catch (err) {
+      console.error("❌ Order Error:", err);
+      toast.error(err.response?.data?.message || "Order placement failed. Please try again.");
+      setProcessingPayment(false);
+    }
+  };
+
+  /* ================= HANDLE NEXT STEP ================= */
+  const handleNextStep = () => {
+    if (currentStep === 1) {
+      if (!selectedAddress) {
+        toast.error("Please select a delivery address");
+        return;
+      }
+      setCurrentStep(2);
+    }
   };
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+  // Get enabled payment gateways dynamically from API
+  const enabledGateways = Object.entries(paymentGateways)
+    .filter(([key, value]) => key.endsWith("_enabled") && value === true)
+    .map(([key]) => key.replace("_enabled", ""));
 
+  // Helper function to format payment method name
+  const formatPaymentMethodName = (method) => {
+    // Capitalize first letter of each word
+    return method
+      .split("_")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  };
+
+  // Helper function to get icon based on method name
+  const getPaymentIcon = (method) => {
+    const lowerMethod = method.toLowerCase();
+    if (lowerMethod.includes("razorpay")) return "💳";
+    if (lowerMethod.includes("cashfree")) return "💳";
+    if (lowerMethod.includes("phonepe") || lowerMethod.includes("phone")) return "📱";
+    if (lowerMethod.includes("payu")) return "💰";
+    if (lowerMethod.includes("cod") || lowerMethod.includes("cash")) return "💵";
+    if (lowerMethod.includes("upi")) return "📱";
+    if (lowerMethod.includes("card")) return "💳";
+    if (lowerMethod.includes("wallet")) return "👛";
+    return "💳"; // default icon
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60]">
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      
       <div className="absolute right-0 top-0 h-full w-full max-w-2xl bg-white flex flex-col">
         {/* HEADER */}
         <div className="flex justify-between items-center p-5 bg-red-900 text-white">
           <h2 className="text-lg font-semibold">Checkout</h2>
-          <button onClick={onClose}>
-            <X />
+          <button onClick={onClose} className="hover:bg-red-800 p-2 rounded">
+            <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* STEP INDICATOR */}
+        <div className="flex items-center justify-center gap-4 p-4 bg-gray-50 border-b">
+          <div className={`flex items-center gap-2 ${currentStep >= 1 ? "text-red-900" : "text-gray-400"}`}>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${currentStep >= 1 ? "bg-red-900 text-white" : "bg-gray-300"}`}>
+              1
+            </div>
+            <span className="text-sm font-medium">Address</span>
+          </div>
+          
+          <div className={`h-px w-12 ${currentStep >= 2 ? "bg-red-900" : "bg-gray-300"}`} />
+          
+          <div className={`flex items-center gap-2 ${currentStep >= 2 ? "text-red-900" : "text-gray-400"}`}>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${currentStep >= 2 ? "bg-red-900 text-white" : "bg-gray-300"}`}>
+              2
+            </div>
+            <span className="text-sm font-medium">Payment</span>
+          </div>
         </div>
 
         {/* CONTENT */}
         <div className="flex-1 overflow-y-auto p-6">
-          {/* STEP 1: ADDRESS */}
+          {/* STEP 1: ADDRESS SELECTION */}
           {currentStep === 1 && (
             <>
+              <div className="flex items-center gap-2 mb-4">
+                <MapPin className="w-5 h-5 text-red-900" />
+                <h3 className="text-lg font-semibold">Select Delivery Address</h3>
+              </div>
+
               <button
                 onClick={() => setShowAddressForm(true)}
-                className="w-full border border-dashed border-red-900 text-red-900 py-3 rounded mb-4 font-medium"
+                className="w-full border-2 border-dashed border-red-900 text-red-900 py-3 rounded-lg mb-4 font-medium hover:bg-red-50 transition"
               >
                 + Add New Address
               </button>
 
-              {loadingAddresses && <p>Loading addresses...</p>}
-
-              {!loadingAddresses && addresses.length === 0 && (
-                <div className="text-center text-gray-500 mt-10">
-                  <p>No address found</p>
-                  <p className="text-xs">Please add a delivery address</p>
+              {loadingAddresses && (
+                <div className="text-center py-10">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-red-900"></div>
+                  <p className="mt-2 text-gray-600">Loading addresses...</p>
                 </div>
               )}
 
-              {addresses.map((a) => (
+              {!loadingAddresses && addresses.length === 0 && (
+                <div className="text-center text-gray-500 py-10">
+                  <MapPin className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                  <p className="font-medium">No address found</p>
+                  <p className="text-sm mt-1">Please add a delivery address to continue</p>
+                </div>
+              )}
+
+              {!loadingAddresses && addresses.map((a) => (
                 <div
                   key={a.id}
                   onClick={() => setSelectedAddress(a.id)}
-                  className={`border p-4 rounded mb-3 cursor-pointer ${
-                    selectedAddress === a.id ? "border-red-900 bg-red-50" : ""
+                  className={`border-2 p-4 rounded-lg mb-3 cursor-pointer transition ${
+                    selectedAddress === a.id
+                      ? "border-red-900 bg-red-50"
+                      : "border-gray-200 hover:border-red-300"
                   }`}
                 >
-                  <p className="font-semibold">{a.name}</p>
-                  <p className="text-sm">{a.phone}</p>
-                  <p className="text-sm">
-                    {a.address}, {a.city}, {a.state} - {a.pincode}
-                  </p>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-900">{a.name}</p>
+                      <p className="text-sm text-gray-600 mt-1">{a.phone}</p>
+                      <p className="text-sm text-gray-600 mt-2">
+                        {a.address}, {a.city}, {a.state} - {a.pincode}
+                      </p>
+                    </div>
+                    {selectedAddress === a.id && (
+                      <div className="w-5 h-5 rounded-full bg-red-900 flex items-center justify-center">
+                        <div className="w-2 h-2 bg-white rounded-full"></div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
             </>
           )}
 
-          {/* STEP 2: PAYMENT */}
+          {/* STEP 2: PAYMENT METHOD */}
           {currentStep === 2 && (
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                { id: "cod", name: "Cash on Delivery", icon: "💰" },
-                { id: "upi", name: "UPI Payment", icon: "📱" },
-              ].map((m) => (
-                <div
-                  key={m.id}
-                  onClick={() => setSelectedPaymentMethod(m.id)}
-                  className={`border p-4 rounded cursor-pointer ${
-                    selectedPaymentMethod === m.id
-                      ? "border-red-900 bg-red-50"
-                      : ""
-                  }`}
-                >
-                  <div className="text-xl">{m.icon}</div>
-                  <p className="font-semibold">{m.name}</p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* STEP 3: CONFIRM */}
-          {currentStep === 3 && (
             <>
-              {cart.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex gap-4 border p-3 rounded mb-3"
-                >
-                  <img
-                    src={item.image}
-                    className="w-16 h-16 rounded object-cover"
-                  />
-                  <div>
-                    <p className="font-medium">{item.name}</p>
-                    <p className="text-sm">Qty: {item.quantity}</p>
-                    <p className="font-semibold">
-                      ₹{item.price * item.quantity}
-                    </p>
-                  </div>
-                </div>
-              ))}
-
-              <div className="border-t pt-4 space-y-1">
-                <div className="flex justify-between text-sm">
-                  <span>Subtotal</span>
-                  <span>₹{getTotalPrice()}</span>
-                </div>
-
-                {discount > 0 && (
-                  <div className="flex justify-between text-sm text-green-600">
-                    <span>Coupon Discount</span>
-                    <span>- ₹{discount}</span>
-                  </div>
-                )}
-
-                <div className="flex justify-between font-bold text-lg">
-                  <span>Total</span>
-                  <span>₹{finalAmount}</span>
-                </div>
+              <div className="flex items-center gap-2 mb-4">
+                <CreditCard className="w-5 h-5 text-red-900" />
+                <h3 className="text-lg font-semibold">Select Payment Method</h3>
               </div>
 
-              {/* COUPON SECTION */}
-              <div className="border rounded-lg p-4 mt-4 space-y-2">
-                <p className="font-medium text-sm">Apply Coupon</p>
+              {enabledGateways.length === 0 ? (
+                <div className="text-center text-gray-500 py-10">
+                  <p>No payment methods available</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {enabledGateways.map((method) => {
+                    return (
+                      <div
+                        key={method}
+                        onClick={() => setSelectedPaymentMethod(method)}
+                        className={`border-2 p-6 rounded-lg cursor-pointer transition ${
+                          selectedPaymentMethod === method
+                            ? "border-red-900 bg-red-50"
+                            : "border-gray-200 hover:border-red-300"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-3xl mb-2">{getPaymentIcon(method)}</div>
+                            <p className="font-semibold text-gray-900">{formatPaymentMethodName(method)}</p>
+                          </div>
+                          {selectedPaymentMethod === method && (
+                            <div className="w-6 h-6 rounded-full bg-red-900 flex items-center justify-center">
+                              <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
-                <div className="flex gap-2">
-                  <input
-                    value={couponCode}
-                    onChange={(e) =>
-                      setCouponCode(e.target.value.toUpperCase())
-                    }
-                    placeholder="Enter coupon code"
-                    className="flex-1 border rounded px-3 py-2 text-sm"
-                    disabled={discount > 0}
-                  />
+              {/* ORDER SUMMARY */}
+              <div className="mt-6 border-t pt-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <Package className="w-5 h-5 text-red-900" />
+                  <h3 className="text-lg font-semibold">Order Summary</h3>
+                </div>
 
-                  {discount > 0 ? (
-                    <button
-                      onClick={handleRemoveCoupon}
-                      className="px-4 py-2 text-sm bg-gray-200 rounded"
-                    >
-                      Remove
-                    </button>
-                  ) : (
-                    <button
-                      onClick={handleApplyCoupon}
-                      disabled={couponLoading}
-                      className="px-4 py-2 text-sm bg-red-900 text-white rounded"
-                    >
-                      {couponLoading ? "Applying..." : "Apply"}
-                    </button>
+                <div className="space-y-3">
+                  {cart.slice(0, 3).map((item) => (
+                    <div key={`${item.id}-${item.variationId}`} className="flex gap-3">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="w-16 h-16 rounded object-cover"
+                      />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium line-clamp-1">{item.name}</p>
+                        <p className="text-xs text-gray-600">Qty: {item.quantity}</p>
+                        <p className="text-sm font-semibold text-red-900">
+                          ₹{item.price * item.quantity}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {cart.length > 3 && (
+                    <p className="text-sm text-gray-600">
+                      +{cart.length - 3} more item{cart.length - 3 > 1 ? "s" : ""}
+                    </p>
                   )}
                 </div>
 
-                {couponError && (
-                  <p className="text-xs text-red-600">{couponError}</p>
-                )}
+                <div className="border-t mt-4 pt-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Subtotal</span>
+                    <span className="font-medium">₹{getTotalPrice()}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Delivery</span>
+                    <span className="font-medium text-green-600">FREE</span>
+                  </div>
+                  <div className="flex justify-between text-lg font-bold border-t pt-2">
+                    <span>Total</span>
+                    <span className="text-red-900">₹{finalAmount}</span>
+                  </div>
+                </div>
               </div>
             </>
           )}
         </div>
 
         {/* FOOTER */}
-        <div className="border-t p-5 flex justify-between items-center">
+        <div className="border-t p-5 flex justify-between items-center bg-white">
           {currentStep > 1 ? (
             <button
-              onClick={() => setCurrentStep(currentStep - 1)}
-              className="flex items-center gap-1 text-sm"
+              onClick={() => setCurrentStep(1)}
+              className="flex items-center gap-1 text-sm text-gray-600 hover:text-red-900 transition"
             >
               <ArrowLeft size={16} /> Back
             </button>
@@ -500,31 +671,29 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
             <div />
           )}
 
-          {currentStep < 3 ? (
+          {currentStep < 2 ? (
             <button
-              disabled={currentStep === 1 && addresses.length === 0}
-              onClick={() => {
-                if (currentStep === 2 && !selectedPaymentMethod) {
-                  alert("Select payment method");
-                  return;
-                }
-                setCurrentStep(currentStep + 1);
-              }}
-              className={`px-6 py-2 rounded ${
-                currentStep === 1 && addresses.length === 0
+              onClick={handleNextStep}
+              disabled={!selectedAddress}
+              className={`px-8 py-3 rounded-lg font-medium transition ${
+                !selectedAddress
                   ? "bg-gray-300 text-gray-600 cursor-not-allowed"
-                  : "bg-red-900 text-white"
+                  : "bg-red-900 text-white hover:bg-red-800"
               }`}
             >
-              Next
+              Continue to Payment
             </button>
           ) : (
             <button
-              // onClick={handlePlaceOrder}
-              onClick={handleRazorpayPayment}
-              className="bg-green-600 text-white px-6 py-2 rounded"
+              onClick={handlePlaceOrder}
+              disabled={processingPayment || !selectedPaymentMethod}
+              className={`px-8 py-3 rounded-lg font-medium transition ${
+                processingPayment || !selectedPaymentMethod
+                  ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+                  : "bg-green-600 text-white hover:bg-green-700"
+              }`}
             >
-              Place Order
+              {processingPayment ? "Processing..." : "Place Order"}
             </button>
           )}
         </div>
@@ -532,70 +701,126 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
 
       {/* ADD ADDRESS MODAL */}
       {showAddressForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white w-full max-w-md rounded-xl p-4">
-            <h3 className="text-lg font-semibold mb-3">Add Address</h3>
-
-            <div className="space-y-2 text-sm">
-              <input
-                placeholder="Full Name"
-                className="w-full px-3 py-2 border rounded"
-                onChange={(e) =>
-                  setAddressForm({ ...addressForm, name: e.target.value })
-                }
-              />
-              <input
-                placeholder="Mobile Number"
-                maxLength={10}
-                className="w-full px-3 py-2 border rounded"
-                onChange={(e) =>
-                  setAddressForm({
-                    ...addressForm,
-                    phone: e.target.value.replace(/\D/g, ""),
-                  })
-                }
-              />
-              <textarea
-                placeholder="House No, Street, Area"
-                rows={2}
-                className="w-full px-3 py-2 border rounded"
-                onChange={(e) =>
-                  setAddressForm({
-                    ...addressForm,
-                    address: e.target.value,
-                  })
-                }
-              />
-              <input
-                placeholder="Pincode"
-                maxLength={6}
-                className="w-full px-3 py-2 border rounded"
-                onChange={(e) => handlePincodeChange(e.target.value)}
-              />
-              <input
-                value={addressForm.city}
-                readOnly
-                className="w-full px-3 py-2 bg-gray-100 border rounded"
-              />
-              <input
-                value={addressForm.state}
-                readOnly
-                className="w-full px-3 py-2 bg-gray-100 border rounded"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 mt-4">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60">
+          <div className="bg-white w-full max-w-md rounded-xl p-6 m-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-semibold">Add New Address</h3>
               <button
                 onClick={() => setShowAddressForm(false)}
-                className="px-4 py-2 border rounded"
+                className="p-1 hover:bg-gray-100 rounded"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Full Name <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={addressForm.name}
+                  placeholder="Enter your full name"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-900 focus:border-transparent outline-none"
+                  onChange={(e) =>
+                    setAddressForm({ ...addressForm, name: e.target.value })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Mobile Number <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="tel"
+                  value={addressForm.phone}
+                  placeholder="10-digit mobile number"
+                  maxLength={10}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-900 focus:border-transparent outline-none"
+                  onChange={(e) =>
+                    setAddressForm({
+                      ...addressForm,
+                      phone: e.target.value.replace(/\D/g, ""),
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Address <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  value={addressForm.address}
+                  placeholder="House No, Street, Area"
+                  rows={3}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-900 focus:border-transparent outline-none resize-none"
+                  onChange={(e) =>
+                    setAddressForm({
+                      ...addressForm,
+                      address: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Pincode <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={addressForm.pincode}
+                  placeholder="6-digit pincode"
+                  maxLength={6}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-900 focus:border-transparent outline-none"
+                  onChange={(e) =>
+                    handlePincodeChange(e.target.value.replace(/\D/g, ""))
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  City
+                </label>
+                <input
+                  type="text"
+                  value={addressForm.city}
+                  readOnly
+                  placeholder="Auto-filled from pincode"
+                  className="w-full px-4 py-2 bg-gray-100 border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  State
+                </label>
+                <input
+                  type="text"
+                  value={addressForm.state}
+                  readOnly
+                  placeholder="Auto-filled from pincode"
+                  className="w-full px-4 py-2 bg-gray-100 border border-gray-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setShowAddressForm(false)}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveAddress}
-                className="px-4 py-2 bg-red-900 text-white rounded"
+                className="flex-1 px-4 py-2 bg-red-900 text-white rounded-lg hover:bg-red-800 transition"
               >
-                Save
+                Save Address
               </button>
             </div>
           </div>

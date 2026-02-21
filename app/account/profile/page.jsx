@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import api from "@/lib/api";
+import { toast } from "sonner";
 
 export default function ProfilePage() {
   const { user, token, updateUser } = useAuth();
@@ -71,10 +72,10 @@ export default function ProfilePage() {
         avatar: data.user.avatar,
       });
 
-      alert("Profile updated successfully");
+      toast.success("Profile updated successfully");
     } catch (err) {
       console.error(err);
-      alert(err.response?.data?.message || "Something went wrong");
+      toast.error(err.response?.data?.message || "Something went wrong");
     } finally {
       setSaving(false);
     }
