@@ -143,8 +143,8 @@ export default function ProductCard({ product, variant = "default" }) {
     : "relative aspect-square overflow-hidden bg-gray-50";
 
   const addToCartClasses = isShowcase
-    ? "w-full bg-[#8b1d3d] text-white text-sm font-semibold py-2.5 rounded-md hover:bg-[#791733] transition-colors flex items-center justify-center gap-2 mt-3"
-    : "w-full bg-red-900 text-white text-sm font-medium py-2.5 rounded-lg hover:bg-red-800 transition-colors flex items-center justify-center gap-2 mt-3";
+    ? "w-full bg-[#8b1d3d] text-white text-xs sm:text-sm font-semibold py-2 sm:py-2.5 rounded-md hover:bg-[#791733] transition-colors flex items-center justify-center gap-2 mt-2 sm:mt-3"
+    : "w-full bg-red-900 text-white text-xs sm:text-sm font-medium py-2 sm:py-2.5 rounded-lg hover:bg-red-800 transition-colors flex items-center justify-center gap-2 mt-2 sm:mt-3";
 
   return (
     <>
@@ -155,7 +155,7 @@ export default function ProductCard({ product, variant = "default" }) {
         onClick={handleOpenProduct}
       >
         {discountPercent && (
-          <div className="absolute top-2.5 left-2.5 z-10 bg-[#c53945] text-white text-[11px] font-semibold px-2.5 py-1 rounded-sm tracking-wide">
+          <div className="absolute top-2 sm:top-2.5 left-2 sm:left-2.5 z-10 bg-[#c53945] text-white text-[10px] sm:text-[11px] font-semibold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-sm tracking-wide">
             -{discountPercent}%
           </div>
         )}
@@ -164,10 +164,10 @@ export default function ProductCard({ product, variant = "default" }) {
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
           onClick={handleWishlist}
-          className="absolute top-2.5 right-2.5 z-10 bg-white/95 p-2 rounded-full shadow-md hover:shadow-lg transition-all"
+          className="absolute top-2 sm:top-2.5 right-2 sm:right-2.5 z-10 bg-white/95 p-1.5 sm:p-2 rounded-full shadow-md hover:shadow-lg transition-all"
         >
           <Heart
-            className={`w-4 h-4 transition-colors ${
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${
               inWishlist
                 ? "fill-red-500 text-red-500"
                 : "text-gray-600 hover:text-red-500"
@@ -188,21 +188,21 @@ export default function ProductCard({ product, variant = "default" }) {
           {videoUrl && (
             <button
               onClick={handleVideoClick}
-              className="absolute bottom-2.5 right-2.5 bg-black/55 hover:bg-black/70 text-white p-1.5 rounded-full transition-colors"
+              className="absolute bottom-2 sm:bottom-2.5 right-2 sm:right-2.5 bg-black/55 hover:bg-black/70 text-white p-1 sm:p-1.5 rounded-full transition-colors"
             >
-              <Play className="w-3.5 h-3.5" />
+              <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </button>
           )}
         </div>
 
-        <div className={`${isShowcase ? "p-3.5 space-y-2.5" : "p-3 space-y-2"}`}>
+        <div className={`${isShowcase ? "p-3.5 space-y-2.5" : "p-2.5 sm:p-3 space-y-1.5 sm:space-y-2"}`}>
           {category && (
-            <p className="text-[10px] text-[#8e7e71] uppercase tracking-[0.16em] font-semibold">
+            <p className="text-[9px] sm:text-[10px] text-[#8e7e71] uppercase tracking-[0.16em] font-semibold">
               {category}
             </p>
           )}
 
-          <h3 className="text-sm md:text-[15px] font-medium text-gray-900 line-clamp-2 min-h-[2.5rem]">
+          <h3 className="text-xs sm:text-sm md:text-[15px] font-medium text-gray-900 line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]">
             {product.name}
           </h3>
 
@@ -211,22 +211,22 @@ export default function ProductCard({ product, variant = "default" }) {
               {[...Array(5)].map((_, idx) => (
                 <Star
                   key={idx}
-                  className={`w-3.5 h-3.5 ${idx < 4 ? "fill-current" : "text-[#d7d0c4]"}`}
+                  className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${idx < 4 ? "fill-current" : "text-[#d7d0c4]"}`}
                 />
               ))}
-              <span className="text-[11px] text-[#8a7a6d] ml-1">(148)</span>
+              <span className="text-[10px] sm:text-[11px] text-[#8a7a6d] ml-1">(148)</span>
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <span
-              className={`${isShowcase ? "text-[1.42rem] text-[#2b1119]" : "text-lg text-gray-900"} font-bold`}
+              className={`${isShowcase ? "text-lg sm:text-[1.42rem] text-[#2b1119]" : "text-base sm:text-lg text-gray-900"} font-bold`}
             >
               {"\u20B9"}
               {price.toLocaleString("en-IN")}
             </span>
             {originalPrice && originalPrice > price && (
-              <span className="text-sm text-gray-400 line-through">
+              <span className="text-xs sm:text-sm text-gray-400 line-through">
                 {"\u20B9"}
                 {originalPrice.toLocaleString("en-IN")}
               </span>
@@ -239,8 +239,8 @@ export default function ProductCard({ product, variant = "default" }) {
             onClick={handleAddToCart}
             className={addToCartClasses}
           >
-            <ShoppingCart className="w-4 h-4" />
-            Add to Cart
+            <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span className="text-xs sm:text-sm">Add to Cart</span>
           </motion.button>
         </div>
       </motion.div>

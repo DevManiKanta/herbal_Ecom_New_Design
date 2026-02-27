@@ -63,14 +63,14 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
   /* ================= UI ================= */
 
   return (
-    <aside className="w-72 border rounded-lg p-4 bg-white space-y-6">
+    <aside className="w-full lg:w-72 border rounded-lg p-3 sm:p-4 bg-white space-y-4 sm:space-y-6">
       {/* ================= CATEGORY ================= */}
       <div>
-        <h3 className="font-semibold mb-3">Categories</h3>
+        <h3 className="font-semibold mb-2 sm:mb-3 text-sm sm:text-base">Categories</h3>
 
         <button
           onClick={() => router.push("/products")}
-          className={`block w-full text-left py-1 ${
+          className={`block w-full text-left py-1.5 sm:py-1 text-sm ${
             !selectedCategory ? "font-bold text-red-900" : ""
           }`}
         >
@@ -81,7 +81,7 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
           <button
             key={c.id}
             onClick={() => router.push(`/products?category=${c.slug}`)}
-            className={`block w-full text-left py-1 ${
+            className={`block w-full text-left py-1.5 sm:py-1 text-sm ${
               selectedCategory === c.slug
                 ? "font-bold text-red-900"
                 : "text-gray-700"
@@ -94,7 +94,7 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
 
       {/* ================= PRICE ================= */}
       <div>
-        <h3 className="font-semibold mb-3">Price Range</h3>
+        <h3 className="font-semibold mb-2 sm:mb-3 text-sm sm:text-base">Price Range</h3>
 
         <div className="flex gap-2 items-center">
           <input
@@ -107,7 +107,7 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
                 min: Number(e.target.value),
               })
             }
-            className="w-20 border rounded px-2 py-1 text-sm"
+            className="w-24 sm:w-20 border rounded px-2 py-1.5 sm:py-1 text-sm"
             placeholder="Min"
           />
           <span className="text-gray-500">—</span>
@@ -121,7 +121,7 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
                 max: Number(e.target.value),
               })
             }
-            className="w-20 border rounded px-2 py-1 text-sm"
+            className="w-24 sm:w-20 border rounded px-2 py-1.5 sm:py-1 text-sm"
             placeholder="Max"
           />
         </div>
@@ -134,9 +134,9 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
       {/* ================= BRAND ================= */}
       {brands.length > 0 && (
         <div>
-          <h3 className="font-semibold mb-3">Brands</h3>
+          <h3 className="font-semibold mb-2 sm:mb-3 text-sm sm:text-base">Brands</h3>
 
-          <div className="space-y-2 max-h-48 overflow-y-auto">
+          <div className="space-y-2 max-h-40 sm:max-h-48 overflow-y-auto">
             {brands.map((b) => (
               <label
                 key={b.id}
@@ -146,7 +146,7 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
                   type="checkbox"
                   checked={selectedBrands.includes(b.id)}
                   onChange={() => toggleBrand(b.id)}
-                  className="accent-red-900"
+                  className="accent-red-900 w-4 h-4"
                 />
                 {b.name}
               </label>
@@ -157,11 +157,11 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
 
       {/* ================= SORT ================= */}
       <div>
-        <h3 className="font-semibold mb-3">Sort By</h3>
+        <h3 className="font-semibold mb-2 sm:mb-3 text-sm sm:text-base">Sort By</h3>
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="w-full border rounded px-2 py-1 text-sm"
+          className="w-full border rounded px-2 py-2 sm:py-1 text-sm"
         >
           <option value="popularity">Popularity</option>
           <option value="price_low_high">Price: Low → High</option>
@@ -172,7 +172,7 @@ export default function EnhancedSidebar({ selectedCategory, onFiltersChange }) {
       {/* ================= APPLY ================= */}
       <button
         onClick={applyFilters}
-        className="w-full bg-red-900 text-white py-2 rounded-lg font-medium hover:bg-red-800 transition"
+        className="w-full bg-red-900 text-white py-2.5 sm:py-2 rounded-lg font-medium text-sm sm:text-base hover:bg-red-800 transition"
       >
         Apply Filters
       </button>

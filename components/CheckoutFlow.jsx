@@ -476,28 +476,28 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
     <div className="fixed inset-0 z-[60]">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       
-      <div className="absolute right-0 top-0 h-full w-full max-w-2xl bg-white flex flex-col">
+      <div className="absolute right-0 top-0 h-full w-full sm:max-w-md md:max-w-2xl bg-white flex flex-col">
         {/* HEADER */}
-        <div className="flex justify-between items-center p-5 bg-red-900 text-white">
-          <h2 className="text-lg font-semibold">Checkout</h2>
-          <button onClick={onClose} className="hover:bg-red-800 p-2 rounded">
+        <div className="flex justify-between items-center p-4 sm:p-5 bg-red-900 text-white">
+          <h2 className="text-base sm:text-lg font-semibold">Checkout</h2>
+          <button onClick={onClose} className="hover:bg-red-800 p-1.5 sm:p-2 rounded">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* STEP INDICATOR */}
-        <div className="flex items-center justify-center gap-4 p-4 bg-gray-50 border-b">
-          <div className={`flex items-center gap-2 ${currentStep >= 1 ? "text-red-900" : "text-gray-400"}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${currentStep >= 1 ? "bg-red-900 text-white" : "bg-gray-300"}`}>
+        <div className="flex items-center justify-center gap-2 sm:gap-4 p-3 sm:p-4 bg-gray-50 border-b">
+          <div className={`flex items-center gap-1.5 sm:gap-2 ${currentStep >= 1 ? "text-red-900" : "text-gray-400"}`}>
+            <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-sm ${currentStep >= 1 ? "bg-red-900 text-white" : "bg-gray-300"}`}>
               1
             </div>
-            <span className="text-sm font-medium">Address</span>
+            <span className="text-xs sm:text-sm font-medium">Address</span>
           </div>
           
-          <div className={`h-px w-12 ${currentStep >= 2 ? "bg-red-900" : "bg-gray-300"}`} />
+          <div className={`h-px w-8 sm:w-12 ${currentStep >= 2 ? "bg-red-900" : "bg-gray-300"}`} />
           
-          <div className={`flex items-center gap-2 ${currentStep >= 2 ? "text-red-900" : "text-gray-400"}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${currentStep >= 2 ? "bg-red-900 text-white" : "bg-gray-300"}`}>
+          <div className={`flex items-center gap-1.5 sm:gap-2 ${currentStep >= 2 ? "text-red-900" : "text-gray-400"}`}>
+            <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-sm ${currentStep >= 2 ? "bg-red-900 text-white" : "bg-gray-300"}`}>
               2
             </div>
             <span className="text-sm font-medium">Payment</span>
@@ -505,18 +505,18 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
         </div>
 
         {/* CONTENT */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {/* STEP 1: ADDRESS SELECTION */}
           {currentStep === 1 && (
             <>
               <div className="flex items-center gap-2 mb-4">
-                <MapPin className="w-5 h-5 text-red-900" />
-                <h3 className="text-lg font-semibold">Select Delivery Address</h3>
+                <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-red-900" />
+                <h3 className="text-base sm:text-lg font-semibold">Select Delivery Address</h3>
               </div>
 
               <button
                 onClick={() => setShowAddressForm(true)}
-                className="w-full border-2 border-dashed border-red-900 text-red-900 py-3 rounded-lg mb-4 font-medium hover:bg-red-50 transition"
+                className="w-full border-2 border-dashed border-red-900 text-red-900 py-2.5 sm:py-3 rounded-lg mb-4 text-sm sm:text-base font-medium hover:bg-red-50 transition"
               >
                 + Add New Address
               </button>
@@ -524,15 +524,15 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
               {loadingAddresses && (
                 <div className="text-center py-10">
                   <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-red-900"></div>
-                  <p className="mt-2 text-gray-600">Loading addresses...</p>
+                  <p className="mt-2 text-sm text-gray-600">Loading addresses...</p>
                 </div>
               )}
 
               {!loadingAddresses && addresses.length === 0 && (
                 <div className="text-center text-gray-500 py-10">
-                  <MapPin className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                  <p className="font-medium">No address found</p>
-                  <p className="text-sm mt-1">Please add a delivery address to continue</p>
+                  <MapPin className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 text-gray-300" />
+                  <p className="font-medium text-sm sm:text-base">No address found</p>
+                  <p className="text-xs sm:text-sm mt-1">Please add a delivery address to continue</p>
                 </div>
               )}
 
@@ -540,7 +540,7 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
                 <div
                   key={a.id}
                   onClick={() => setSelectedAddress(a.id)}
-                  className={`border-2 p-4 rounded-lg mb-3 cursor-pointer transition ${
+                  className={`border-2 p-3 sm:p-4 rounded-lg mb-3 cursor-pointer transition ${
                     selectedAddress === a.id
                       ? "border-red-900 bg-red-50"
                       : "border-gray-200 hover:border-red-300"
@@ -548,14 +548,14 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <p className="font-semibold text-gray-900">{a.name}</p>
-                      <p className="text-sm text-gray-600 mt-1">{a.phone}</p>
-                      <p className="text-sm text-gray-600 mt-2">
+                      <p className="font-semibold text-sm sm:text-base text-gray-900">{a.name}</p>
+                      <p className="text-xs sm:text-sm text-gray-600 mt-1">{a.phone}</p>
+                      <p className="text-xs sm:text-sm text-gray-600 mt-2">
                         {a.address}, {a.city}, {a.state} - {a.pincode}
                       </p>
                     </div>
                     {selectedAddress === a.id && (
-                      <div className="w-5 h-5 rounded-full bg-red-900 flex items-center justify-center">
+                      <div className="w-5 h-5 rounded-full bg-red-900 flex items-center justify-center flex-shrink-0 ml-2">
                         <div className="w-2 h-2 bg-white rounded-full"></div>
                       </div>
                     )}
@@ -569,22 +569,22 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
           {currentStep === 2 && (
             <>
               <div className="flex items-center gap-2 mb-4">
-                <CreditCard className="w-5 h-5 text-red-900" />
-                <h3 className="text-lg font-semibold">Select Payment Method</h3>
+                <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 text-red-900" />
+                <h3 className="text-base sm:text-lg font-semibold">Select Payment Method</h3>
               </div>
 
               {enabledGateways.length === 0 ? (
                 <div className="text-center text-gray-500 py-10">
-                  <p>No payment methods available</p>
+                  <p className="text-sm">No payment methods available</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   {enabledGateways.map((method) => {
                     return (
                       <div
                         key={method}
                         onClick={() => setSelectedPaymentMethod(method)}
-                        className={`border-2 p-6 rounded-lg cursor-pointer transition ${
+                        className={`border-2 p-4 sm:p-6 rounded-lg cursor-pointer transition ${
                           selectedPaymentMethod === method
                             ? "border-red-900 bg-red-50"
                             : "border-gray-200 hover:border-red-300"
@@ -592,12 +592,12 @@ const CheckoutFlow = ({ isOpen, onClose }) => {
                       >
                         <div className="flex items-center justify-between">
                           <div>
-                            <div className="text-3xl mb-2">{getPaymentIcon(method)}</div>
-                            <p className="font-semibold text-gray-900">{formatPaymentMethodName(method)}</p>
+                            <div className="text-2xl sm:text-3xl mb-2">{getPaymentIcon(method)}</div>
+                            <p className="font-semibold text-sm sm:text-base text-gray-900">{formatPaymentMethodName(method)}</p>
                           </div>
                           {selectedPaymentMethod === method && (
-                            <div className="w-6 h-6 rounded-full bg-red-900 flex items-center justify-center">
-                              <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-red-900 flex items-center justify-center flex-shrink-0">
+                              <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 bg-white rounded-full"></div>
                             </div>
                           )}
                         </div>

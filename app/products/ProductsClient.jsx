@@ -71,14 +71,14 @@ export default function ProductsClient({ categorySlug, filters }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Product Count Header */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between pb-4 border-b"
+        className="flex items-center justify-between pb-3 sm:pb-4 border-b"
       >
-        <p className="text-sm text-gray-600">
+        <p className="text-xs sm:text-sm text-gray-600">
           Showing <span className="font-semibold text-gray-900">1-{products.length}</span> of{" "}
           <span className="font-semibold text-gray-900">{totalProducts}</span> products
         </p>
@@ -87,7 +87,7 @@ export default function ProductsClient({ categorySlug, filters }) {
       {/* Products Grid */}
       <motion.div
         layout
-        className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6"
+        className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6"
       >
         <AnimatePresence mode="popLayout">
           {products.map((product, index) => (
