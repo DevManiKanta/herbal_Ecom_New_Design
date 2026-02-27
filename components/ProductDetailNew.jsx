@@ -43,7 +43,9 @@ export default function ProductDetailNew({ product, onBack }) {
   const discount = originalPrice > price ? Math.round(((originalPrice - price) / originalPrice) * 100) : 0;
 
   const images = useMemo(() => {
-    return product.images?.map((img) => img.image_url) || [];
+    const productImages =
+      product.images?.map((img) => img.image_url).filter(Boolean) || [];
+    return productImages.length ? productImages : ["/banner1.webp"];
   }, [product.images]);
 
   const videoUrl = product.videos?.[0]?.video_url;
@@ -196,7 +198,7 @@ export default function ProductDetailNew({ product, onBack }) {
           >
             {/* Category */}
             <div className="text-sm text-gray-500 uppercase tracking-wide font-medium">
-              {product.category?.name}
+              {product.category?.name || product.category_name || "Product"}
             </div>
 
             {/* Title */}
@@ -346,7 +348,7 @@ export default function ProductDetailNew({ product, onBack }) {
             <div className="pt-6 border-t">
               <h3 className="font-semibold text-lg mb-3 text-gray-900">Description</h3>
               <p className="text-gray-600 leading-relaxed whitespace-pre-line">
-                {product.description}
+                {product.description || "No description available for this product."}
               </p>
             </div>
           </motion.div>

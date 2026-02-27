@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ShoppingCart, Heart, Play } from "lucide-react";
+import { ShoppingCart, Heart, Play, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
@@ -10,7 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import VideoPopup from "./VideoPopup";
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, variant = "default" }) {
   const router = useRouter();
   const { addToCart } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
@@ -19,52 +19,90 @@ export default function ProductCard({ product }) {
   const [showVideo, setShowVideo] = useState(false);
 
   const inWishlist = isInWishlist(product.id);
+  const variants = product.variant_combinations || [];
+  const firstVariant = variants[0] || null;
+  const inStockVariant =
+    variants.find((v) => Number(v?.quantity || 0) > 0) || firstVariant;
+  const isShowcase = variant === "showcase";
 
-  /* ===== DERIVED DATA FROM API ONLY ===== */
+  const toNumber = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
   const primaryImage =
     product.images?.find((img) => img.is_primary)?.image_url ||
     product.images?.[0]?.image_url;
 
-  // Use min_variant_price from API
-  const price = parseFloat(product.min_variant_price);
-  
-  // Get the first variant to check for discount
-  const firstVariant = product.variant_combinations?.[0];
-  const originalPrice = firstVariant?.extra_price ? parseFloat(firstVariant.extra_price) : null;
-  const discount = firstVariant?.discount ? parseFloat(firstVariant.discount) : null;
-  
-  // Calculate discount percentage
-  const discountPercent = discount && discount > 0 ? Math.round(discount) : null;
+  const price =
+    toNumber(product.min_variant_price) ??
+    toNumber(product.final_price) ??
+    toNumber(inStockVariant?.amount) ??
+    toNumber(inStockVariant?.extra_price) ??
+    toNumber(product.price) ??
+    0;
 
-  const category = product.category?.name;
+  const originalPrice =
+    toNumber(inStockVariant?.extra_price) ??
+    toNumber(firstVariant?.extra_price) ??
+    toNumber(product.price) ??
+    null;
 
-  // Get video URL if available
+  const rawDiscount =
+    toNumber(inStockVariant?.discount) ??
+    toNumber(firstVariant?.discount) ??
+    toNumber(product.discount) ??
+    null;
+
+  const computedDiscount =
+    originalPrice && originalPrice > price
+      ? Math.round(((originalPrice - price) / originalPrice) * 100)
+      : null;
+
+  const discountPercent =
+    computedDiscount && computedDiscount > 0
+      ? computedDiscount
+      : rawDiscount && rawDiscount > 0 && rawDiscount <= 100
+        ? Math.round(rawDiscount)
+        : null;
+
+  const category =
+    product.category?.name || product.category_name || product.category_main?.name;
+
   const videoUrl = product.videos?.[0]?.video_url;
 
-  /* ===== HANDLERS ===== */
   const handleAddToCart = (e) => {
     e.stopPropagation();
-    
+
     if (!price || !primaryImage) {
       toast.error("Product information incomplete");
       return;
     }
 
-    // Get first variant with stock
-    const firstVariant = product.variant_combinations?.find(v => v.quantity > 0) || product.variant_combinations?.[0];
-    
-    if (!firstVariant) {
+    const selectedVariant =
+      product.variant_combinations?.find((v) => Number(v?.quantity || 0) > 0) ||
+      product.variant_combinations?.[0];
+
+    if (!selectedVariant) {
       toast.error("No variants available");
       return;
     }
 
+    const variantPrice =
+      toNumber(selectedVariant.amount) ??
+      toNumber(selectedVariant.extra_price) ??
+      toNumber(selectedVariant.price) ??
+      price;
+
+    const variantStock = Number(selectedVariant.quantity || 0);
+
     addToCart({
       id: product.id,
-      variationId: firstVariant.id,
+      variationId: selectedVariant.id ?? product.id,
       name: product.name,
-      price: parseFloat(firstVariant.amount || price),
+      price: variantPrice,
       image: primaryImage,
-      stock: firstVariant.quantity,
+      stock: variantStock,
     });
     toast.success("Added to cart!");
   };
@@ -92,31 +130,41 @@ export default function ProductCard({ product }) {
     setShowVideo(true);
   };
 
-  // Don't render if essential data is missing
   if (!product.name || !primaryImage) {
     return null;
   }
 
+  const cardClasses = isShowcase
+    ? "relative bg-white/95 rounded-xl border border-[#e8ddd2] overflow-hidden group cursor-pointer shadow-[0_14px_30px_-18px_rgba(62,20,34,0.5)] hover:shadow-[0_20px_42px_-20px_rgba(62,20,34,0.56)] transition-all duration-300"
+    : "relative bg-white rounded-lg border border-gray-200 overflow-hidden group cursor-pointer shadow-sm hover:shadow-xl transition-all duration-300";
+
+  const imageWrapperClasses = isShowcase
+    ? "relative aspect-[4/5] overflow-hidden bg-[#f6ede1]"
+    : "relative aspect-square overflow-hidden bg-gray-50";
+
+  const addToCartClasses = isShowcase
+    ? "w-full bg-[#8b1d3d] text-white text-sm font-semibold py-2.5 rounded-md hover:bg-[#791733] transition-colors flex items-center justify-center gap-2 mt-3"
+    : "w-full bg-red-900 text-white text-sm font-medium py-2.5 rounded-lg hover:bg-red-800 transition-colors flex items-center justify-center gap-2 mt-3";
+
   return (
     <>
       <motion.div
-        whileHover={{ y: -4 }}
-        className="relative bg-white rounded-lg border border-gray-200 overflow-hidden group cursor-pointer shadow-sm hover:shadow-xl transition-all duration-300"
+        whileHover={{ y: -5 }}
+        transition={{ duration: 0.25 }}
+        className={cardClasses}
         onClick={handleOpenProduct}
       >
-        {/* Discount Badge - Only show if discount exists */}
         {discountPercent && (
-          <div className="absolute top-2 left-2 z-10 bg-red-600 text-white text-xs font-bold px-2 py-1 rounded">
+          <div className="absolute top-2.5 left-2.5 z-10 bg-[#c53945] text-white text-[11px] font-semibold px-2.5 py-1 rounded-sm tracking-wide">
             -{discountPercent}%
           </div>
         )}
 
-        {/* Wishlist Button */}
         <motion.button
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
           onClick={handleWishlist}
-          className="absolute top-2 right-2 z-10 bg-white p-2 rounded-full shadow-md hover:shadow-lg transition-all"
+          className="absolute top-2.5 right-2.5 z-10 bg-white/95 p-2 rounded-full shadow-md hover:shadow-lg transition-all"
         >
           <Heart
             className={`w-4 h-4 transition-colors ${
@@ -127,51 +175,69 @@ export default function ProductCard({ product }) {
           />
         </motion.button>
 
-        {/* Product Image */}
-        <div className="relative aspect-square overflow-hidden bg-gray-50">
+        <div className={imageWrapperClasses}>
           <motion.img
-            whileHover={{ scale: 1.05 }}
-            transition={{ duration: 0.3 }}
+            whileHover={{ scale: 1.07 }}
+            transition={{ duration: 0.35 }}
             src={primaryImage}
             alt={product.name}
             className="w-full h-full object-cover"
             loading="lazy"
           />
+
+          {videoUrl && (
+            <button
+              onClick={handleVideoClick}
+              className="absolute bottom-2.5 right-2.5 bg-black/55 hover:bg-black/70 text-white p-1.5 rounded-full transition-colors"
+            >
+              <Play className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        {/* Product Info */}
-        <div className="p-3 space-y-2">
-          {/* Category - Only show if exists */}
+        <div className={`${isShowcase ? "p-3.5 space-y-2.5" : "p-3 space-y-2"}`}>
           {category && (
-            <p className="text-xs text-gray-500 uppercase tracking-wide font-medium">
+            <p className="text-[10px] text-[#8e7e71] uppercase tracking-[0.16em] font-semibold">
               {category}
             </p>
           )}
 
-          {/* Product Name */}
-          <h3 className="text-sm font-medium text-gray-900 line-clamp-2 min-h-[2.5rem]">
+          <h3 className="text-sm md:text-[15px] font-medium text-gray-900 line-clamp-2 min-h-[2.5rem]">
             {product.name}
           </h3>
 
-          {/* Price Section */}
+          {isShowcase && (
+            <div className="flex items-center gap-1 text-[#d4931a]">
+              {[...Array(5)].map((_, idx) => (
+                <Star
+                  key={idx}
+                  className={`w-3.5 h-3.5 ${idx < 4 ? "fill-current" : "text-[#d7d0c4]"}`}
+                />
+              ))}
+              <span className="text-[11px] text-[#8a7a6d] ml-1">(148)</span>
+            </div>
+          )}
+
           <div className="flex items-center gap-2">
-            <span className="text-lg font-bold text-gray-900">
-              ₹{price.toLocaleString('en-IN')}
+            <span
+              className={`${isShowcase ? "text-[1.42rem] text-[#2b1119]" : "text-lg text-gray-900"} font-bold`}
+            >
+              {"\u20B9"}
+              {price.toLocaleString("en-IN")}
             </span>
-            {/* Original price - Only show if exists and is greater than current price */}
             {originalPrice && originalPrice > price && (
               <span className="text-sm text-gray-400 line-through">
-                ₹{originalPrice.toLocaleString('en-IN')}
+                {"\u20B9"}
+                {originalPrice.toLocaleString("en-IN")}
               </span>
             )}
           </div>
 
-          {/* Add to Cart Button */}
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={handleAddToCart}
-            className="w-full bg-red-900 text-white text-sm font-medium py-2.5 rounded-lg hover:bg-red-800 transition-colors flex items-center justify-center gap-2 mt-3"
+            className={addToCartClasses}
           >
             <ShoppingCart className="w-4 h-4" />
             Add to Cart
@@ -179,7 +245,6 @@ export default function ProductCard({ product }) {
         </div>
       </motion.div>
 
-      {/* Video Popup */}
       <VideoPopup
         videoUrl={videoUrl}
         isOpen={showVideo}
