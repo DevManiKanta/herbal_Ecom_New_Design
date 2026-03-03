@@ -1,4 +1,4 @@
-// File: C:\Users\innom\OneDrive\Desktop\HERBAL\Herbal_Ecom_Next\app\page.jsx
+// File: C:\ALL PROJECTS _2026\HERBAL\Herbal_Ecom_Next\app\page.jsx
 import * as entry from '../../../app/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 
